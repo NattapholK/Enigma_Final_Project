@@ -291,7 +291,18 @@ class CandidateChecker:
         self._ciphertext = normalize(ciphertext)
 
     def check(self, order: tuple[str, str, str], positions: str, pairs=()) -> dict:
-        raise NotImplementedError('TODO 7: CandidateChecker.check')
+        machine = make_machine(positions=positions, pairs=pairs, order=order)
+        plaintext = machine.process_text(self._ciphertext)
+        start = self.menu.offset
+        end = start + len(self.menu.crib)
+        matches_crib = plaintext[start:end] == self.menu.crib
+        return {
+            'order': tuple(order),
+            'positions': positions.upper(),
+            'pairs': tuple(pairs),
+            'plaintext': plaintext,
+            'matches_crib': matches_crib,
+        }
 
 
 def main():
