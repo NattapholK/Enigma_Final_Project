@@ -332,9 +332,11 @@ class Reflector:
             ...
             ValueError: Reflector must pair different contacts reciprocally
         """
-        # TODO 5: Build self._mapping using _permutation(wiring).
-        # Reject any map with map[i] == i or map[map[i]] != i.
-        raise NotImplementedError("TODO 5: Reflector.__init__")
+        mapping = _permutation(wiring)
+        for i, j in enumerate(mapping):
+            if j == i or mapping[j] != i:
+                raise ValueError("Reflector must pair different contacts reciprocally")
+        self._mapping = mapping
 
     def reflect(self, signal):
         """Return the contact paired with the integer ``signal`` index.
@@ -346,8 +348,7 @@ class Reflector:
             >>> (reflector.reflect(0), reflector.reflect(24))
             (24, 0)
         """
-        # TODO 5: Return the mapped integer (0..25).
-        raise NotImplementedError("TODO 5: Reflector.reflect")
+        return self._mapping[signal]
 
 
 class EnigmaMachine:
@@ -374,8 +375,13 @@ class EnigmaMachine:
             >>> machine.positions
             'ADU'
         """
-        # TODO 6: Reject duplicate rotor names and store each component.
-        raise NotImplementedError("TODO 6: EnigmaMachine.__init__")
+        if len({left.name, middle.name, right.name}) != 3:
+            raise ValueError("Each rotor type may be installed only once")
+        self._left = left
+        self._middle = middle
+        self._right = right
+        self._reflector = reflector
+        self._plugboard = plugboard
 
     @property
     def positions(self):
@@ -385,8 +391,7 @@ class EnigmaMachine:
             >>> make_machine(positions="BFX").positions
             'BFX'
         """
-        # TODO 6: Return L-M-R window letters, for example 'ADU'.
-        raise NotImplementedError("TODO 6: EnigmaMachine.positions")
+        return self._left.position + self._middle.position + self._right.position
 
     def set_positions(self, letters):
         """Reset all rotor windows to the three letters supplied.
@@ -406,8 +411,14 @@ class EnigmaMachine:
             >>> machine.positions  # Invalid input must not change positions.
             'ADU'
         """
-        # TODO 6: Validate all three letters FIRST, then reset positions.
-        raise NotImplementedError("TODO 6: EnigmaMachine.set_positions")
+        if not isinstance(letters, str) or len(letters) != 3:
+            raise ValueError("Starting windows must be three letters")
+        letters = letters.upper()
+        for letter in letters:  # validate everything BEFORE changing anything
+            _index(letter)
+        self._left.position = letters[0]
+        self._middle.position = letters[1]
+        self._right.position = letters[2]
 
     def _step_rotors(self):
         """Advance rotors before encrypting a letter, including double-step.
