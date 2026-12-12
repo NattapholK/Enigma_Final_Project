@@ -439,10 +439,14 @@ class EnigmaMachine:
             >>> machine._step_rotors(); machine.positions
             'BFX'
         """
-        # TODO 7: Check middle and right notch states BEFORE movement.
-        # Right moves always; middle moves if right OR middle is at its
-        # notch; left moves if middle is at its notch.
-        raise NotImplementedError("TODO 7: EnigmaMachine._step_rotors")
+        # Read BOTH notch states before any rotor moves.
+        right_at_notch = self._right.at_notch
+        middle_at_notch = self._middle.at_notch
+        if middle_at_notch:
+            self._left.advance()
+        if right_at_notch or middle_at_notch:
+            self._middle.advance()   # second case = the double-step
+        self._right.advance()
 
     def encipher_letter(self, letter):
         """Encrypt one A-Z letter; uppercase input is not required.
@@ -462,10 +466,20 @@ class EnigmaMachine:
             >>> machine.positions  # Stepping happened first: AAA -> AAB.
             'AAB'
         """
-        # TODO 8: Convert to index; step BEFORE electrical traversal;
-        # plugboard -> right/middle/left forward -> reflector ->
-        # left/middle/right backward -> plugboard -> letter.
-        raise NotImplementedError("TODO 8: EnigmaMachine.encipher_letter")
+        if not isinstance(letter, str):
+            raise ValueError("Expected one letter A-Z")
+        signal = _index(letter.upper())
+        self._step_rotors()                      # step BEFORE encrypting
+        signal = self._plugboard.swap(signal)
+        signal = self._right.forward(signal)
+        signal = self._middle.forward(signal)
+        signal = self._left.forward(signal)
+        signal = self._reflector.reflect(signal)
+        signal = self._left.backward(signal)
+        signal = self._middle.backward(signal)
+        signal = self._right.backward(signal)
+        signal = self._plugboard.swap(signal)
+        return ALPHABET[signal]
 
     def process_text(self, message):
         """Encrypt a full message and return uppercase letters only.
@@ -490,9 +504,11 @@ class EnigmaMachine:
             >>> machine.positions  # No letters: no stepping.
             'AAA'
         """
-        # TODO 8: Process uppercase A-Z; drop other characters without
-        # advancing the rotors. Return a ciphertext string.
-        raise NotImplementedError("TODO 8: EnigmaMachine.process_text")
+        return "".join(
+            self.encipher_letter(ch)
+            for ch in message
+            if ch.isascii() and ch.isalpha()
+        )
 
 
 def make_machine(positions="AAA", pairs=(), order=("I", "II", "III")):
