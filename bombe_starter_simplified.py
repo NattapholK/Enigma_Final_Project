@@ -111,7 +111,33 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     No plugboard. Rotor stepping occurs once BEFORE each table is sampled.
     It reuses Phase 1's public Rotor interface, not private machine fields.
     """
-    raise NotImplementedError('TODO 4: _core_tables')
+    left, middle, right = [
+        Rotor(name, ROTOR_SPECS[name][0], ROTOR_SPECS[name][1], pos)
+        for name, pos in zip(order, positions.upper())
+    ]
+    reflector = Reflector(REFLECTOR_B)
+    tables = []
+    for _ in range(last_index + 1):
+        right_at_notch = right.at_notch
+        middle_at_notch = middle.at_notch
+        if middle_at_notch:
+            left.advance()
+        if right_at_notch or middle_at_notch:
+            middle.advance()
+        right.advance()
+
+        table = []
+        for x in range(26):
+            s = right.forward(x)
+            s = middle.forward(s)
+            s = left.forward(s)
+            s = reflector.reflect(s)
+            s = left.backward(s)
+            s = middle.backward(s)
+            s = right.backward(s)
+            table.append(s)
+        tables.append(tuple(table))
+    return tables
 
 
 def _assign(mapping: dict[str, str], a: str, b: str) -> bool:
@@ -191,7 +217,48 @@ class BombeSimulator:
         An unvisited edge remains UNCHECKED; a success is a *possible* stop,
         not proof that a complete plugboard consistent with the crib exists.
         """
-        raise NotImplementedError('TODO 5: BombeSimulator.propagate')
+        letter = test_letter.upper()
+        partner = guessed_partner.upper()
+        last_index = max(i for i, _, _ in menu.edges)
+        tables = _core_tables(order, positions, last_index)
+
+        mapping: dict[str, str] = {}
+        _assign(mapping, letter, partner)
+        if _pair_count(mapping) > max_pairs:
+            raise ValueError('Too many plugboard pairs')
+
+        changed = True
+        while changed:
+            changed = False
+            for i, p, c in menu.edges:
+                table = tables[i]
+                if p in mapping:
+                    target = ALPHABET[table[ord(mapping[p]) - 65]]
+                    if _assign(mapping, c, target):
+                        changed = True
+                if c in mapping:
+                    target = ALPHABET[table[ord(mapping[c]) - 65]]
+                    if _assign(mapping, p, target):
+                        changed = True
+                if _pair_count(mapping) > max_pairs:
+                    raise ValueError('Too many plugboard pairs')
+
+        pairs = tuple(sorted(a + b for a, b in mapping.items() if a < b))
+        fixed = tuple(sorted(a for a, b in mapping.items() if a == b))
+        checked_edges = sum(1 for _, p, c in menu.edges if p in mapping and c in mapping)
+        unresolved_edges = len(menu.edges) - checked_edges
+
+        return {
+            'order': tuple(order),
+            'positions': positions.upper(),
+            'test_letter': letter,
+            'guessed_partner': partner,
+            'mapping': dict(sorted(mapping.items())),
+            'pairs': pairs,
+            'fixed': fixed,
+            'checked_edges': checked_edges,
+            'unresolved_edges': unresolved_edges,
+        }
 
     def run_menu(self, menu: CribMenu, order: tuple[str, str, str],
                  positions_to_try, test_letter: str | None = None,
@@ -201,7 +268,16 @@ class BombeSimulator:
         Recommended initial exercise: supply 2-5 possible initial windows, NOT
         all 17,576. The optional partner list enables a classroom hypothesis.
         """
-        raise NotImplementedError('TODO 6: BombeSimulator.run_menu')
+        chosen_letter = menu.suggested_test_letter() if test_letter is None else test_letter.upper()
+        stops = []
+        for pos in positions_to_try:
+            for partner in partners:
+                try:
+                    stop = self.propagate(menu, order, pos, chosen_letter, partner, max_pairs=max_pairs)
+                    stops.append(stop)
+                except ValueError:
+                    continue
+        return stops
 
 
 class CandidateChecker:
