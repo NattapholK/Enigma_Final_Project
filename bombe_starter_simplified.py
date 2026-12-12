@@ -165,7 +165,20 @@ class BombeSimulator:
         >>> c = make_machine(positions='ABC').process_text('HELLOWORLD')
         >>> ('I', 'II', 'III'), 'ABC', 0  # doctest: +SKIP
         """
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        allowed_orders = list(permutations(ROTOR_SPECS.keys(), 3)) if orders is None else [tuple(o) for o in orders]
+        allowed_offsets = self.alignments() if offsets is None else list(offsets)
+        allowed_positions = [''.join(p) for p in product(ALPHABET, repeat=3)] if positions is None else list(positions)
+
+        matches = []
+        crib_len = len(self._crib)
+        for order in allowed_orders:
+            for pos in allowed_positions:
+                for offset in allowed_offsets:
+                    machine = make_machine(positions=pos, order=order, pairs=())
+                    decoded = machine.process_text(self._ciphertext[:offset + crib_len])
+                    if decoded[offset:] == self._crib:
+                        matches.append((order, pos.upper(), offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
