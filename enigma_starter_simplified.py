@@ -228,8 +228,7 @@ class Rotor:
             ...
             ValueError: Expected one uppercase letter A-Z
         """
-        # TODO 2: Return visible window letter, e.g., 'D'.
-        raise NotImplementedError("TODO 2: Rotor.position getter")
+        return ALPHABET[self._position]
 
     @position.setter
     def position(self, letter):
@@ -238,9 +237,9 @@ class Rotor:
         Convert a valid letter to its integer index and store it in
         ``self._position``. Reject invalid inputs with ValueError.
         """
-        # TODO 2: Validate one A-Z letter (accept lowercase too), and store
-        # its index in self._position. Reject nonstrings and invalid letters.
-        raise NotImplementedError("TODO 2: Rotor.position setter")
+        if not isinstance(letter, str):
+            raise ValueError("Expected one uppercase letter A-Z")
+        self._position = _index(letter.upper())
 
     @property
     def at_notch(self):
@@ -254,8 +253,7 @@ class Rotor:
             >>> rotor.at_notch
             False
         """
-        # TODO 3: Return True if visible window equals the notch letter.
-        raise NotImplementedError("TODO 3: Rotor.at_notch")
+        return self._position == self._notch
 
     def advance(self):
         """Rotate the window one letter forward (Z wraps around to A).
@@ -269,8 +267,7 @@ class Rotor:
             >>> rotor.position
             'A'
         """
-        # TODO 3: Move forward once, wrapping Z to A.
-        raise NotImplementedError("TODO 3: Rotor.advance")
+        self._position = (self._position + 1) % 26
 
     def forward(self, signal):
         """Traverse rotor wiring on the forward (right-to-left) trip.
@@ -292,9 +289,8 @@ class Rotor:
             >>> rotor.forward(0)  # A -> J at window B
             9
         """
-        # TODO 4: offset = self._position (ring is fixed at A).
-        # Apply forward permutation at (signal+offset)%26; subtract offset.
-        raise NotImplementedError("TODO 4: Rotor.forward")
+        offset = self._position
+        return (self._forward[(signal + offset) % 26] - offset) % 26
 
     def backward(self, signal):
         """Traverse the same wires in reverse (left-to-right) direction.
@@ -310,8 +306,8 @@ class Rotor:
             >>> rotor.backward(rotor.forward(0))
             0
         """
-        # TODO 4: Same formula, using self._reverse for inverse traversal.
-        raise NotImplementedError("TODO 4: Rotor.backward")
+        offset = self._position
+        return (self._reverse[(signal + offset) % 26] - offset) % 26
 
 
 class Reflector:
